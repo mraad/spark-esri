@@ -286,7 +286,8 @@ def insert_df_progress(
     :param spatial_reference: The spatial reference id. Default=3857.
     :param shape_type: The feature class shape type (POINT,POLYGON,POLYLINE,MULTIPOINT). Default="POLYGON".
     :param shape_format: The shape format (WKB, WKT, ''). Default="WKB".
-    :return The name of the feature class. None if the user clicked the cancel button.
+    :return The name of the feature class. None if the user clicked the cancel button; the
+            half-written feature class is then deleted.
     """
     # Take over cancellation handling for the duration of the insert - the loop below polls
     # arcpy.env.isCancelled itself. Restore the caller's setting on the way out, otherwise
@@ -303,16 +304,22 @@ def insert_df_progress(
         rep_range = max(1, max_range // 1000)
         arcpy.SetProgressor("step", f"Inserting {max_range} feature(s)...", 0, max_range, rep_range)
         cols = [f"Shape@{shape_format}"]
+        cancelled = False
         try:
             with _insert_cursor(cols, name, fields, ws, spatial_reference, shape_type) as cursor:
                 for pos, row in enumerate(_local_rows(df)):
                     if pos % rep_range == 0:
                         arcpy.SetProgressorPosition(pos)
                         if arcpy.env.isCancelled:
-                            return None  # a half-written layer is not a result
+                            cancelled = True
+                            break
                     cursor.insertRow(row)
         finally:
             arcpy.ResetProgressor()
+        if cancelled:
+            # A half-written layer is not a result. Delete it after the cursor lock is gone.
+            arcpy.management.Delete(os.path.join(ws, name))
+            return None
         return os.path.join(ws, name)
     finally:
         arcpy.env.autoCancelling = previous_auto_cancelling

@@ -212,8 +212,8 @@ def check_python_worker_support(verbose: bool = True) -> bool:
         raise RuntimeError(
             f"pyspark {version} cannot run python workers on Windows/Python "
             f"{sys.version_info.major}.{sys.version_info.minor} (SPARK-53759). "
-            f"Run 'pip install \"pyspark>=4.1.2\"' and restart the kernel, or use "
-            f"ArcGIS Pro 3.8+ - see Esri KB 000039267.")
+            f"Run 'pip install \"pyspark>=4.1.2\"', remove any SPARK_HOME setting and restart "
+            f"the kernel, or use ArcGIS Pro 3.8+ - see Esri KB 000039267.")
     if verbose and not _warned_53759:
         _warned_53759 = True
         print(f"""
@@ -227,8 +227,9 @@ def check_python_worker_support(verbose: bool = True) -> bool:
               the simple-worker path on Windows.
               Fixed in Spark 3.5.9 / 4.0.3 / 4.1.2 (ArcGIS Pro 3.8 bundles 4.2.0). On Pro 3.7:
                   pip install "pyspark>=4.1.2"
-              then RESTART the notebook kernel. spark_esri finds the pip pyspark itself;
-              do not set SPARK_HOME.
+              then RESTART the notebook kernel. spark_esri finds the pip pyspark itself.
+              If SPARK_HOME is set (for example to Pro's bundled Spark), remove it first:
+              SPARK_HOME always wins, so the old Spark would still be used.
               Set SPARK_ESRI_NO_WARN=1 to silence, SPARK_ESRI_STRICT=1 to raise instead.
 """.rstrip())
     return False
@@ -293,9 +294,9 @@ def _set_pyspark_python() -> None:
 
 def spark_start(config: Dict = {}, probe_udf: bool = False) -> SparkSession:
     if SparkContext._gateway is not None:
-        if config:
-            print("***WARNING*** A Spark session is already running; the config passed to "
-                  "spark_start() is ignored. Call spark_stop() first to change settings.")
+        if config or probe_udf:
+            print("***WARNING*** A Spark session is already running; the config and probe_udf "
+                  "passed to spark_start() are ignored. Call spark_stop() first.")
         return SparkSession.builder.getOrCreate()
 
     # Compare against the raw value seen at import - spark_start() below overwrites SPARK_HOME

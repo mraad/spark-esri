@@ -245,7 +245,7 @@ Install these packages only if you need them.
 | `pip install h3` | `H3_*` notebooks. Test `t_h3_pandas_udf`. |
 | `pip install "gridhex @ git+https://github.com/mraad/grid-hex"` | `insert_df_hex`. Test `t_insert_df_hex`. |
 | `pip install boto3 s3fs` | ParquetToolbox S3 export and import. `minio` notebook. |
-| `pip install gcsfs` | ParquetToolbox Google Cloud Storage export and import. |
+| `pip install gcsfs` | ParquetToolbox Google Cloud Storage import. Export writes only to a local disk or S3. |
 
 > **Caution:** Do not pin the old versions that this README recommended before
 > (`pandas==1.2`, `pyarrow==1.0.1`, `numba==0.53`, `s3fs==0.4.2`). Spark 4 needs
@@ -323,7 +323,8 @@ spark = spark_start({"spark.sql.shuffle.partitions": 8, "spark.sql.ansi.enabled"
 ```
 
 If a Spark session is already running, `spark_start` returns that session. It does not apply
-the new `config`, and it shows a warning. To change settings, call `spark_stop()` first.
+the new `config` and it does not run the `probe_udf` check. It shows a warning. To change
+settings or to run the check, call `spark_stop()` first.
 
 To make sure that Python UDFs work, set `probe_udf=True`. `spark_start` then runs one small
 `rdd.map()` task. If the task fails, `spark_start` shows a warning. The probe adds some
@@ -377,13 +378,19 @@ The field in the feature class is then `count_1_`. To control the name, use an a
   `True`. If not, it raises `RuntimeError` before it writes a row, and the old data stays.
 
 **Cancel.** `insert_df_progress` checks the Cancel button of ArcGIS Pro. If the user cancels,
-the function returns `None`. The feature class can then be incomplete. Do not use it.
+the function deletes the incomplete feature class and returns `None`. If the call replaced an
+existing feature class, the old data is gone too.
 `insert_df_progress` counts the rows with Spark first, so the query runs two times. It does
 not keep all rows in memory.
 
 The `insert_df*` functions do not use `toLocalIterator()` for timestamps. They send each
-timestamp as text and convert it in Python. This method has no limit for dates before 1970,
-and it does not use a time zone. See [Daylight saving gap](#daylight-saving-gap).
+timestamp as text and convert it in Python. This method has no limit for dates before 1970.
+See [Daylight saving gap](#daylight-saving-gap).
+
+- A `TimestampNTZType` value is written as it is. No time zone is used.
+- A `TimestampType` value is a moment in time. It is written as the wall time in
+  `spark.sql.session.timeZone`, the same as `toPandas()`. For example, 12:00 UTC is written as
+  07:00 in an `America/Bogota` session.
 
 ### Export and import Parquet
 
@@ -757,11 +764,12 @@ Tested on ArcGIS Pro 3.8.1 and 3.7.4. See [Test results](#test-results).
   behavior in a file geodatabase.
 - **Field types.** `BooleanType`, `ByteType` and `ShortType` become `SHORT`. Before, they
   became `STRING`.
-- **`insert_df_progress`.** It returns `None` when the user cancels during the write. Before,
-  it returned the path of the incomplete feature class. It does not keep all rows in memory.
+- **`insert_df_progress`.** When the user cancels during the write, it deletes the incomplete
+  feature class and returns `None`. Before, it returned the path of the incomplete feature
+  class. It does not keep all rows in memory.
 - **`insert_df_hex`.** A missing `gridhex` raises `ImportError`. Before, it was an `assert`.
-- **`spark_start`.** A second call with `config` shows a warning, because the running session
-  keeps its settings. The SPARK-53759 messages give the current advice.
+- **`spark_start`.** A second call with `config` or `probe_udf` shows a warning, because the
+  running session keeps its settings and the probe does not run. The SPARK-53759 messages give the current advice.
 - **ParquetToolbox.**
   - Export works again. pyarrow 22 and later (Pro 3.7 and 3.8) reject Parquet format
     `"2.0"`, so every export failed. The tool now writes format `"2.6"`.

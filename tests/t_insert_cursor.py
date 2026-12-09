@@ -200,7 +200,7 @@ try:
                                     "TestCancel", ws="memory", spatial_reference=4326,
                                     shape_type="POINT", shape_format="WKT")
     check("insert_df_progress returns None on a cancel during the write", out, None)
-    check("the cancel stopped the write early", count("TestCancel") < 10, True)
+    check("the half-written feature class is deleted", arcpy.Exists("memory/TestCancel"), False)
 
     # ---------------------------------------------------------------- existing output
     # Outside 'memory', an existing feature class is replaced only when overwriteOutput is
