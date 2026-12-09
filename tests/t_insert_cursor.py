@@ -10,6 +10,10 @@ Every feature class is written to the "memory" workspace and deleted afterwards.
 """
 import datetime
 import decimal
+import os
+import itertools
+import tempfile
+from unittest import mock
 
 import arcpy
 
@@ -19,6 +23,7 @@ import spark_esri  # noqa: F401 - puts Pro's bundled pyspark on sys.path when it
 from pyspark.sql.types import (BinaryType, BooleanType, DateType, DecimalType, DoubleType,
                                FloatType, IntegerType, LongType, StringType, StructField,
                                StructType, TimestampType)
+
 
 import insert_cursor as ic
 
@@ -33,10 +38,10 @@ def square(x, y, size=10.0):
                      arcpy.Point(x + size, y + size), arcpy.Point(x + size, y)]), sr)
 
 
-def fc_rows(name, fields):
+def fc_rows(name, fields, ws="memory"):
     # Always under `with` - an unreleased SearchCursor holds a schema lock and makes the
     # later arcpy.management.Delete in cleanup() fail intermittently.
-    with arcpy.da.SearchCursor(f"memory/{name}", fields) as cur:
+    with arcpy.da.SearchCursor(os.path.join(ws, name), fields) as cur:
         return [tuple(r) for r in cur]
 
 
@@ -70,10 +75,26 @@ try:
           ic._df_to_fields(typed, 1),
           [("i", "LONG"), ("l", "LONG"), ("f", "DOUBLE"), ("d", "DOUBLE"),
            ("dec", "DOUBLE"), ("date", "DATE"), ("ts", "DATE"), ("s", "STRING"),
-           ("b", "STRING")])
+           ("b", "SHORT")])
     check("_df_to_fields honours an offset of 2",
           [n for n, _ in ic._df_to_fields(typed, 2)],
           ["l", "f", "d", "dec", "date", "ts", "s", "b"])
+    # Small integers and booleans are numbers in Esri too, not text.
+    small = sql("select 1.0D x, 2.0D y, cast(7 as smallint) s, cast(-3 as tinyint) t, true flag")
+    check("_df_to_fields maps smallint/tinyint/boolean to SHORT",
+          ic._df_to_fields(small, 2), [("s", "SHORT"), ("t", "SHORT"), ("flag", "SHORT")])
+    ic.insert_df_xy(small, "TestSmall", ws="memory", spatial_reference=SR)
+    check("smallint/tinyint/boolean round-trip as numbers", fc_rows("TestSmall", ["s", "t", "flag"]),
+          [(7, -3, 1)])
+
+    # Spark names an unaliased aggregate 'count(1)'; ArcGIS renames the field it creates, so
+    # the cursor must write with the validated name, not the Spark one.
+    agg = sql("select 'POINT (1 2)' wkt, count(1), avg(id) from range(4) group by 1")
+    ic.insert_df(agg, "TestAgg", ws="memory", spatial_reference=4326,
+                 shape_type="POINT", shape_format="WKT")
+    check("unaliased aggregate columns are written", fc_rows("TestAgg", ["count_1_", "avg_id_"]),
+          [(4, 1.5)])
+
     check("_df_to_fields maps timestamp_ntz to DATE",
           ic._df_to_fields(sql("select 1 shape, timestamp_ntz'2020-01-01 00:00:00' ntz"), 1),
           [("ntz", "DATE")])
@@ -137,6 +158,18 @@ try:
           [(datetime.datetime(1965, 4, 1, 13, 30, 0, 250000), datetime.datetime(1901, 12, 13, 0, 0, 1),
             datetime.datetime(2024, 2, 29, 23, 59, 59), None)])
 
+    # A wall time inside a DST gap of the session zone: Colombia jumped 00:00 -> 01:00 on
+    # 1992-05-03. Converting through the zone (timestampdiff) returned 01:00.
+    zone = spark.conf.get("spark.sql.session.timeZone")
+    spark.conf.set("spark.sql.session.timeZone", "America/Bogota")
+    try:
+        gap = sql("select 1.0D x, 2.0D y, timestamp_ntz'1992-05-03 00:00:00' ntz")
+        ic.insert_df_xy(gap, "TestDstGap", ws="memory", spatial_reference=SR)
+    finally:
+        spark.conf.set("spark.sql.session.timeZone", zone)
+    check("DST-gap wall time round-trips", fc_rows("TestDstGap", ["ntz"]),
+          [(datetime.datetime(1992, 5, 3, 0, 0),)])
+
     # ---------------------------------------------------------------- insert_df_progress
     # Same contract as insert_df, but drives Pro's progress bar and returns the fc path
     # (or None if the user cancelled). The progressor APIs are no-ops outside a GP tool,
@@ -157,6 +190,46 @@ try:
     ic.insert_df_progress(polys, "TestProgress", ws="memory",
                           spatial_reference=SR, shape_type="POLYGON")
     check("insert_df_progress restores autoCancelling=False", arcpy.env.autoCancelling, False)
+
+    # A cancel during the write must return None, not the path of a half-written layer.
+    # The first read of isCancelled (the pre-check) says no; the third one says yes.
+    # isCancelled is a property on the class of arcpy.env.
+    reads = itertools.count(1)
+    with mock.patch.object(type(arcpy.env), "isCancelled", property(lambda _self: next(reads) >= 3)):
+        out = ic.insert_df_progress(sql("select wkt, id from (select 'POINT (1 2)' wkt, id from range(10))"),
+                                    "TestCancel", ws="memory", spatial_reference=4326,
+                                    shape_type="POINT", shape_format="WKT")
+    check("insert_df_progress returns None on a cancel during the write", out, None)
+    check("the cancel stopped the write early", count("TestCancel") < 10, True)
+
+    # ---------------------------------------------------------------- existing output
+    # Outside 'memory', an existing feature class is replaced only when overwriteOutput is
+    # on - and the check happens before any row is written, so the old data survives.
+    gdb = arcpy.management.CreateFileGDB(tempfile.mkdtemp(), "ic_test.gdb")[0]
+    pts = sql("select 1.0D x, 2.0D y, 1 n")
+    previous_overwrite = arcpy.env.overwriteOutput
+    try:
+        arcpy.env.overwriteOutput = False
+        ic.insert_df_xy(pts, "Keep", ws=gdb, spatial_reference=SR)
+        raised = None
+        try:
+            ic.insert_df_xy(sql("select 3.0D x, 4.0D y, 2 n"), "Keep", ws=gdb, spatial_reference=SR)
+        except RuntimeError as ex:
+            raised = ex
+        check("existing gdb feature class is not replaced without overwriteOutput",
+              raised is not None and "overwriteOutput" in str(raised), True)
+        check("the existing rows survive", fc_rows("Keep", ["n"], gdb), [(1,)])
+        arcpy.env.overwriteOutput = True
+        ic.insert_df_xy(sql("select 3.0D x, 4.0D y, 2 n"), "Keep", ws=gdb, spatial_reference=SR)
+        check("overwriteOutput=True replaces it", fc_rows("Keep", ["n"], gdb), [(2,)])
+        # 'memory' always replaces, so re-running a notebook cell keeps working.
+        arcpy.env.overwriteOutput = False
+        ic.insert_df_xy(pts, "TestRerun", ws="memory", spatial_reference=SR)
+        ic.insert_df_xy(pts, "TestRerun", ws="memory", spatial_reference=SR)
+        check("memory output is replaced even without overwriteOutput", count("TestRerun"), 1)
+    finally:
+        arcpy.env.overwriteOutput = previous_overwrite
+        arcpy.management.Delete(gdb)
 
     # ---------------------------------------------------------------- low-level cursors
     fields = [("pop", "LONG"), ("label", "STRING")]
@@ -181,27 +254,27 @@ try:
     check("insert_rows_xy row count", count("TestRowsXY"), 2)
 
     # ---------------------------------------------------------------- insert_df_hex guard
-    # gridhex (https://github.com/mraad/grid-hex) is GitHub-only, not on PyPI, so when it is
-    # absent all this file can check is that the guard fires with an actionable message. The
-    # functional insert path lives in t_insert_df_hex.py, which SKIPs when gridhex is missing
-    # so the gap is visible in the summary rather than hidden behind a PASS here.
-    if not ic.gridhex_imported:
-        hexes = spark.createDataFrame(
-            [(0, 5)], schema=StructType([StructField("nume", LongType()),
-                                         StructField("pop", LongType())]))
-        report("gridhex", "not installed - checking the guard only")
-        raised = None
+    # gridhex (https://github.com/mraad/grid-hex) is GitHub-only, not on PyPI. The guard must
+    # raise ImportError with an actionable message - not an assert, which python -O strips.
+    # Pretend it is missing so the guard is checked on every machine; the functional insert
+    # path lives in t_insert_df_hex.py, which SKIPs when gridhex is really missing.
+    hexes = spark.createDataFrame(
+        [(0, 5)], schema=StructType([StructField("nume", LongType()),
+                                     StructField("pop", LongType())]))
+    raised = None
+    with mock.patch.object(ic, "gridhex_imported", False):
         try:
             ic.insert_df_hex(hexes, "TestHex", 100.0, ws="memory")
-        except AssertionError as ex:  # the guard we want
+        except ImportError as ex:  # the guard we want
             raised = ex
-        # Assert OUTSIDE the try, so a sentinel cannot be caught by our own except clause.
-        assert raised is not None, "insert_df_hex must assert when gridhex is missing"
-        assert "grid-hex" in str(raised), f"guard message should name the package: {raised}"
-        print("  ok  insert_df_hex guards on missing gridhex")
+    # Assert OUTSIDE the try, so a sentinel cannot be caught by our own except clause.
+    assert raised is not None, "insert_df_hex must raise ImportError when gridhex is missing"
+    assert "grid-hex" in str(raised), f"guard message should name the package: {raised}"
+    print("  ok  insert_df_hex guards on missing gridhex")
 
     cleanup("TestBins", "TestWkt", "TestPoints", "TestOldDates", "TestProgress",
-            "TestRaw", "TestRows", "TestRawXY", "TestRowsXY")
+            "TestRaw", "TestRows", "TestRawXY", "TestRowsXY", "TestSmall", "TestAgg",
+            "TestCancel", "TestRerun", "TestDstGap")
 finally:
     stop()
 

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 672" width="800" height="672" role="img" aria-label="Decision flow that spark_esri uses to select a Spark home">
+<title>Decision flow that spark_esri uses to select a Spark home</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker></defs>
+<rect x="0.5" y="0.5" width="799" height="671" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="400.0" y="42" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328" text-anchor="middle" font-weight="bold">How spark_esri selects a Spark</text>
+<rect x="275" y="66" width="250" height="48" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="400.0" y="96.3" font-family="Consolas, Menlo, monospace" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">import spark_esri</text>
+<polyline points="400,114 400,142" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="275" y="144" width="250" height="48" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="400.0" y="174.3" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">Is SPARK_HOME set?</text>
+<polyline points="275,168 130,168 130,228" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<text x="190" y="160" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="bold">No</text>
+<rect x="20" y="230" width="250" height="70" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="145.0" y="259.15" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">Is pyspark installed</text>
+<text x="145.0" y="283.45" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">in the active env?</text>
+<polyline points="525,168 670,168 670,228" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<text x="580" y="160" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="bold">Yes</text>
+<rect x="530" y="230" width="250" height="70" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="655.0" y="259.15" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">Does the folder</text>
+<text x="655.0" y="283.45" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">exist?</text>
+<polyline points="530,265 272,265" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<text x="345" y="255" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="bold">No: warning</text>
+<polyline points="80,300 80,368" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<text x="88" y="340" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="bold">Yes</text>
+<rect x="20" y="370" width="160" height="70" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="100.0" y="399.15000000000003" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">Use the pip</text>
+<text x="100.0" y="423.45000000000005" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">pyspark</text>
+<polyline points="230,300 230,495 268,495" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<text x="238" y="340" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="bold">No</text>
+<rect x="270" y="462" width="240" height="66" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="390.0" y="489.15000000000003" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">Use the Spark</text>
+<text x="390.0" y="513.45" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">in ArcGIS Pro</text>
+<polyline points="600,300 600,368" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<text x="608" y="340" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="bold">Yes</text>
+<rect x="530" y="370" width="250" height="70" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="655.0" y="399.47499999999997" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">Is it a Spark home?</text>
+<text x="655.0" y="422.42499999999995" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">Has bin\ and jars\?</text>
+<polyline points="600,440 600,478" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<text x="608" y="466" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="bold">Yes</text>
+<rect x="530" y="480" width="150" height="50" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="605.0" y="511.3" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">Use it</text>
+<polyline points="740,440 740,568" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<text x="748" y="466" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="bold">No</text>
+<rect x="600" y="570" width="180" height="50" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.5"/>
+<text x="690.0" y="601.3" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">RuntimeError</text>
+<text x="20" y="600" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="normal">Also searched:</text>
+<text x="20" y="624" font-family="Consolas, Menlo, monospace" font-size="16" fill="#59636e" text-anchor="start" font-weight="normal">&lt;dir&gt;\pyspark</text>
+<text x="20" y="648" font-family="Consolas, Menlo, monospace" font-size="16" fill="#59636e" text-anchor="start" font-weight="normal">&lt;dir&gt;\Lib\site-packages\pyspark</text>
+</svg>

@@ -136,8 +136,12 @@ class ExportTool(object):
         field_type = {
             'OID': pa.int64(),
             'Date': pa.timestamp('s'),
+            'DateOnly': pa.date32(),
+            'TimeOnly': pa.time64('us'),
+            'TimestampOffset': pa.timestamp('us', tz='UTC'),  # keeps the instant, not the offset
             'Double': pa.float64(),
             'Integer': pa.int64(),
+            'BigInteger': pa.int64(),
             'Single': pa.float32(),
             'SmallInteger': pa.int16(),
             'Blob': pa.large_binary(),
@@ -213,6 +217,11 @@ class ExportTool(object):
                     arcpy.AddError(str(e))
                     return
         else:
+            # Like S3, never write into an earlier export: its leftover part files would be
+            # read together with the new ones.
+            if os.path.isdir(pq_path) and os.listdir(pq_path):
+                arcpy.AddError(f"{pq_path} already exists and is not empty. Choose an empty or new folder.")
+                return
             os.makedirs(pq_path, exist_ok=True)
             filesystem = fs.LocalFileSystem()
 
@@ -237,41 +246,40 @@ class ExportTool(object):
         rep_range = max(1, max_range // 100)
         arcpy.AddMessage(f"Exporting {max_range} feature(s).")
         arcpy.SetProgressor("step", "Exporting...", 0, max_range, rep_range)
+        # Poll isCancelled ourselves, and give the caller's setting back on the way out.
+        previous_auto_cancelling = arcpy.env.autoCancelling
         arcpy.env.autoCancelling = False
-        # TODO - Check M and Z output options in env tab.
-        with arcpy.da.SearchCursor(tab_view, field_names, spatial_reference=sp_ref) as cursor:
-            for pos, row in enumerate(cursor):
-                if pos % rep_range == 0:
-                    arcpy.SetProgressorPosition(pos)
-                    if arcpy.env.isCancelled:
-                        break
-                for k, v in zip(field_names, row):
-                    py_dict[k].append(v)
-                py_nume += 1
-                if py_nume == py_size:
-                    table = pa.Table.from_pydict(py_dict, schema)
-                    part_name = f"part-{pq_part:05d}.parquet"
-                    where = f"{pq_path}{part_name}" if is_s3 else os.path.join(pq_path, part_name)
-                    pq.write_table(table,
-                                   where,
-                                   filesystem=filesystem,
-                                   version="2.0",
-                                   flavor="spark")
-                    pq_part += 1
-                    py_nume = 0
-                    py_dict = {k: [] for k in field_names}
-        if py_nume > 0 and not arcpy.env.isCancelled:
-            table = pa.Table.from_pydict(py_dict, schema)
-            part_name = f"part-{pq_part:05d}.parquet"
-            where = f"{pq_path}{part_name}" if is_s3 else os.path.join(pq_path, part_name)
-            pq.write_table(table,
-                           where,
-                           filesystem=filesystem,
-                           version="2.0",
-                           flavor="spark")
-        if clear_selection:
-            arcpy.management.SelectLayerByAttribute(tab_view, 'CLEAR_SELECTION')
-        arcpy.ResetProgressor()
+        try:
+            # TODO - Check M and Z output options in env tab.
+            with arcpy.da.SearchCursor(tab_view, field_names, spatial_reference=sp_ref) as cursor:
+                for pos, row in enumerate(cursor):
+                    if pos % rep_range == 0:
+                        arcpy.SetProgressorPosition(pos)
+                        if arcpy.env.isCancelled:
+                            break
+                    for k, v in zip(field_names, row):
+                        py_dict[k].append(v)
+                    py_nume += 1
+                    if py_nume == py_size:
+                        self.write_part(py_dict, schema, pq_path, pq_part, is_s3, filesystem)
+                        pq_part += 1
+                        py_nume = 0
+                        py_dict = {k: [] for k in field_names}
+            if py_nume > 0 and not arcpy.env.isCancelled:
+                self.write_part(py_dict, schema, pq_path, pq_part, is_s3, filesystem)
+        finally:
+            arcpy.env.autoCancelling = previous_auto_cancelling
+            if clear_selection:
+                arcpy.management.SelectLayerByAttribute(tab_view, 'CLEAR_SELECTION')
+            arcpy.ResetProgressor()
+
+    @staticmethod
+    def write_part(py_dict, schema, pq_path, pq_part, is_s3, filesystem):
+        table = pa.Table.from_pydict(py_dict, schema)
+        part_name = f"part-{pq_part:05d}.parquet"
+        where = f"{pq_path}{part_name}" if is_s3 else os.path.join(pq_path, part_name)
+        # "2.0" is no longer accepted by pyarrow (Pro 3.7/3.8 ship 22/23); "2.6" is the default.
+        pq.write_table(table, where, filesystem=filesystem, version="2.6", flavor="spark")
 
 
 class ImportTool(object):
@@ -557,27 +565,32 @@ class ImportTool(object):
                     ap_fields.append(a_name)
                     pq_fields.append(f_name)
 
+        previous_auto_cancelling = arcpy.env.autoCancelling
         arcpy.env.autoCancelling = False
-        arcpy.SetProgressor("step", "Importing...", 0, len(parts), 1)
-        nume = 0
-        with arcpy.da.InsertCursor(fc, ap_fields) as cursor:
-            for pos, part in enumerate(parts):
-                arcpy.SetProgressorPosition(pos)
-                if arcpy.env.isCancelled:
-                    break
-                table = self.read_table(part)
-                arcpy.AddMessage(f"{part} rows={table.num_rows}")
-                pydict = table.to_pydict()
-                for i in range(table.num_rows):
-                    row = [pydict[c][i] for c in pq_fields]
-                    cursor.insertRow(row)
-                    nume += 1
-                    if nume % 1000 == 0:
-                        arcpy.SetProgressorLabel(f"Imported {nume} Features...")
-                        if arcpy.env.isCancelled:
-                            break
+        try:
+            arcpy.SetProgressor("step", "Importing...", 0, len(parts), 1)
+            nume = 0
+            with arcpy.da.InsertCursor(fc, ap_fields) as cursor:
+                for pos, part in enumerate(parts):
+                    arcpy.SetProgressorPosition(pos)
+                    if arcpy.env.isCancelled:
+                        break
+                    table = self.read_table(part)
+                    arcpy.AddMessage(f"{part} rows={table.num_rows}")
+                    pydict = table.to_pydict()
+                    for i in range(table.num_rows):
+                        row = [pydict[c][i] for c in pq_fields]
+                        cursor.insertRow(row)
+                        nume += 1
+                        if nume % 1000 == 0:
+                            arcpy.SetProgressorLabel(f"Imported {nume} Features...")
+                            if arcpy.env.isCancelled:
+                                break
+        finally:
+            arcpy.env.autoCancelling = previous_auto_cancelling
+            arcpy.ResetProgressor()
         if not arcpy.env.isCancelled:
-            arcpy.SetProgressorLabel(f"Imported {nume} Features.")
+            arcpy.AddMessage(f"Imported {nume} Features.")
             parameters[0].value = fc
             if last_symbology:
                 parameters[0].symbology = f"{last_symbology}.lyrx"
@@ -585,4 +598,3 @@ class ImportTool(object):
                 symbology = Path(__file__).parent / f"{p_name}.lyrx"
                 if symbology.exists():
                     parameters[0].symbology = str(symbology)
-        arcpy.ResetProgressor()

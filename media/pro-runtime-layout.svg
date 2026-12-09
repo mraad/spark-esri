@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 564" width="860" height="564" role="img" aria-label="Folders of the Spark runtime in ArcGIS Pro 3.7.4 and 3.8.1">
+<title>Folders of the Spark runtime in ArcGIS Pro 3.7.4 and 3.8.1</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker></defs>
+<rect x="0.5" y="0.5" width="859" height="563" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="430.0" y="42" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328" text-anchor="middle" font-weight="bold">Spark runtime in ArcGIS Pro</text>
+<text x="430.0" y="70" font-family="Consolas, Menlo, monospace" font-size="16" fill="#59636e" text-anchor="middle" font-weight="normal">C:\Program Files\ArcGIS\Pro\Java\runtime\</text>
+<text x="24" y="112" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="start" font-weight="bold">Folder</text>
+<text x="300" y="112" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="start" font-weight="bold">Pro 3.7.4</text>
+<text x="590" y="112" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="start" font-weight="bold">Pro 3.8.1</text>
+<line x1="16" y1="126" x2="844" y2="126" stroke="#d0d7de" stroke-width="1.5"/>
+<rect x="580" y="140" width="264" height="32" rx="6" fill="#fff8c5"/>
+<text x="24" y="162" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">jre\</text>
+<text x="24" y="184" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#59636e" text-anchor="start" font-weight="normal">JAVA_HOME</text>
+<text x="300" y="162" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">Temurin 17.0.18</text>
+<text x="590" y="162" font-family="Consolas, Menlo, monospace" font-size="17" fill="#9a6700" text-anchor="start" font-weight="bold">Temurin 21.0.12.1</text>
+<line x1="16" y1="196" x2="844" y2="196" stroke="#d0d7de" stroke-width="0.8"/>
+<text x="24" y="224" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">hadoop\bin\</text>
+<text x="24" y="246" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#59636e" text-anchor="start" font-weight="normal">HADOOP_HOME</text>
+<text x="300" y="224" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">winutils.exe</text>
+<text x="590" y="224" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">winutils.exe</text>
+<line x1="16" y1="258" x2="844" y2="258" stroke="#d0d7de" stroke-width="0.8"/>
+<rect x="580" y="264" width="264" height="32" rx="6" fill="#fff8c5"/>
+<text x="24" y="286" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">spark\RELEASE</text>
+<text x="24" y="308" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#59636e" text-anchor="start" font-weight="normal">Spark version</text>
+<text x="300" y="286" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">4.1.1-esri-1</text>
+<text x="590" y="286" font-family="Consolas, Menlo, monospace" font-size="17" fill="#9a6700" text-anchor="start" font-weight="bold">4.2.0-esri-1</text>
+<line x1="16" y1="320" x2="844" y2="320" stroke="#d0d7de" stroke-width="0.8"/>
+<rect x="580" y="326" width="264" height="32" rx="6" fill="#fff8c5"/>
+<text x="24" y="348" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#59636e" text-anchor="start" font-weight="normal">Hadoop version</text>
+<text x="300" y="348" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">3.4.2</text>
+<text x="590" y="348" font-family="Consolas, Menlo, monospace" font-size="17" fill="#9a6700" text-anchor="start" font-weight="bold">3.5.0</text>
+<line x1="16" y1="382" x2="844" y2="382" stroke="#d0d7de" stroke-width="0.8"/>
+<rect x="580" y="388" width="264" height="32" rx="6" fill="#fff8c5"/>
+<text x="24" y="410" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">spark\jars\</text>
+<text x="24" y="432" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#59636e" text-anchor="start" font-weight="normal">core jar</text>
+<text x="300" y="410" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">spark-core_2.13-4.1.1.jar</text>
+<text x="590" y="410" font-family="Consolas, Menlo, monospace" font-size="17" fill="#9a6700" text-anchor="start" font-weight="bold">spark-core_2.13.jar</text>
+<line x1="16" y1="444" x2="844" y2="444" stroke="#d0d7de" stroke-width="0.8"/>
+<text x="24" y="472" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">spark\python\lib\</text>
+<text x="24" y="494" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" fill="#59636e" text-anchor="start" font-weight="normal">if no pip pyspark</text>
+<text x="300" y="472" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">pyspark.zip</text>
+<text x="590" y="472" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="start" font-weight="normal">pyspark.zip</text>
+<line x1="16" y1="506" x2="844" y2="506" stroke="#d0d7de" stroke-width="0.8"/>
+<text x="24" y="538" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="normal">Highlighted values changed in Pro 3.8. The folders did not change.</text>
+</svg>

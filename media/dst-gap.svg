@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 458" width="800" height="458" role="img" aria-label="Daylight saving gap in Bogota on 1992-05-03 and how insert_cursor shifted it">
+<title>Daylight saving gap in Bogota on 1992-05-03 and how insert_cursor shifted it</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker></defs>
+<rect x="0.5" y="0.5" width="799" height="457" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="400.0" y="42" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328" text-anchor="middle" font-weight="bold">Bogota local time, 1992-05-02 to 05-03</text>
+<rect x="400.0" y="112" width="170.0" height="38" fill="#ffebe9" stroke="#cf222e" stroke-dasharray="6 4"/>
+<text x="485.0" y="100" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#cf222e" text-anchor="middle" font-weight="bold">This hour does not exist</text>
+<line x1="60" y1="140" x2="740" y2="140" stroke="#1f2328" stroke-width="2"/>
+<line x1="60.0" y1="132" x2="60.0" y2="148" stroke="#1f2328" stroke-width="2"/>
+<text x="60.0" y="172" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">22:00</text>
+<line x1="230.0" y1="132" x2="230.0" y2="148" stroke="#1f2328" stroke-width="2"/>
+<text x="230.0" y="172" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">23:00</text>
+<line x1="400.0" y1="132" x2="400.0" y2="148" stroke="#1f2328" stroke-width="2"/>
+<text x="400.0" y="172" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">00:00</text>
+<line x1="570.0" y1="132" x2="570.0" y2="148" stroke="#1f2328" stroke-width="2"/>
+<text x="570.0" y="172" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">01:00</text>
+<line x1="740.0" y1="132" x2="740.0" y2="148" stroke="#1f2328" stroke-width="2"/>
+<text x="740.0" y="172" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">02:00</text>
+<text x="145.0" y="202" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="middle" font-weight="normal">UTC-5</text>
+<text x="655.0" y="202" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="middle" font-weight="normal">UTC-4</text>
+<text x="485.0" y="202" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#cf222e" text-anchor="middle" font-weight="normal">00:00 jumps to 01:00</text>
+<rect x="20" y="252" width="300" height="80" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="170.0" y="275.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="bold">Date in NorthSea.gdb</text>
+<text x="170.0" y="297.95" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">1992-05-03 00:00</text>
+<text x="170.0" y="320.9" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">wells 1759, 2813</text>
+<polyline points="320,292 350,292 350,268 378,268" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="350,292 350,364 378,364" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="380" y="234" width="400" height="68" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.5"/>
+<text x="580.0" y="262.47499999999997" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">0.13: timestampdiff() uses the zone</text>
+<text x="580.0" y="285.42499999999995" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">result 01:00 (one hour late)</text>
+<rect x="380" y="330" width="400" height="68" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="580.0" y="358.47499999999997" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">0.14: cast to string, no zone</text>
+<text x="580.0" y="381.42499999999995" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">result 00:00 (correct)</text>
+<text x="20" y="434" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" fill="#59636e" text-anchor="start" font-weight="normal">date_format() also uses the zone. Only a cast to string does not.</text>
+</svg>

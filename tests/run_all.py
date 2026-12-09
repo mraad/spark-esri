@@ -7,10 +7,10 @@
 Exits non-zero if any test FAILs. SKIPs (missing optional dependency) do not fail the run.
 
 Each test needs a Spark that can run executor side python. On Windows with Python 3.12+
-that means Spark >= 4.1.2 (SPARK-53759), which ArcGIS Pro does not yet bundle:
+that means Spark >= 4.1.2 (SPARK-53759). ArcGIS Pro 3.8 bundles Spark 4.2.0, which is fine.
+On Pro 3.7 (Spark 4.1.1) install a pip pyspark - spark_esri picks it up, no SPARK_HOME needed:
 
     pip install "pyspark>=4.1.2"
-    set SPARK_HOME=%CONDA_PREFIX%\\Lib\\site-packages\\pyspark
 """
 import os
 import subprocess

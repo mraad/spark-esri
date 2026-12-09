@@ -7,6 +7,7 @@ from pyspark.sql.dataframe import DataFrame
 from pyspark.sql.functions import col, expr
 from pyspark.sql.types import DateType, TimestampType, TimestampNTZType
 from pyspark.sql.types import Row, IntegerType, LongType, FloatType, DoubleType, DecimalType
+from pyspark.sql.types import BooleanType, ByteType, ShortType
 
 try:
     # https://github.com/mraad/grid-hex
@@ -25,6 +26,9 @@ def _df_to_fields(
         for field in df.schema.fields[index:]:
             field_name = field.name
             arcpy_type = {
+                BooleanType: "SHORT",
+                ByteType: "SHORT",
+                ShortType: "SHORT",
                 IntegerType: "LONG",
                 LongType: "LONG",
                 FloatType: "DOUBLE",
@@ -39,7 +43,11 @@ def _df_to_fields(
     return [f for f in yield_field()]
 
 
-_EPOCH = datetime.datetime(1970, 1, 1)
+def _parse_wall_clock(text: str) -> datetime.datetime:
+    """Spark's 'yyyy-MM-dd HH:mm:ss[.f]'. Spark trims trailing zeros of the fraction, and
+    Python 3.10's fromisoformat (much faster than strptime) wants 6 digits, so pad them."""
+    head, dot, fraction = text.partition(".")
+    return datetime.datetime.fromisoformat(f"{head}.{fraction.ljust(6, '0')}" if dot else head)
 
 
 def _local_rows(df: DataFrame) -> Iterator[tuple]:
@@ -47,8 +55,10 @@ def _local_rows(df: DataFrame) -> Iterator[tuple]:
 
     pyspark turns a timestamp into a datetime with datetime.fromtimestamp(), which on Windows
     raises OSError [Errno 22] for any negative epoch - i.e. any date before 1970, common in
-    GIS data. So timestamp columns are shipped as wall-clock microseconds since 1970 instead
-    and rebuilt here with timedelta arithmetic, which has no such limit.
+    GIS data. So timestamp columns are shipped as wall-clock strings instead and parsed here,
+    which has no such limit. Only a plain cast to string is zone free:
+    timestampdiff() and date_format() go through the session zone, which shifts a wall time
+    inside a DST gap by an hour (1992-05-03 00:00 in America/Bogota came back as 01:00).
 
     A TimestampType value comes out as its wall clock in spark.sql.session.timeZone, the
     same as toPandas() and as a DataFrame built from pandas expects on the way in. The row
@@ -61,11 +71,10 @@ def _local_rows(df: DataFrame) -> Iterator[tuple]:
         return
     # Positional names - immune to duplicate or awkward column names.
     names = [f"_c{i}" for i in range(len(fields))]
-    cols = [expr(f"timestampdiff(MICROSECOND, timestamp_ntz'1970-01-01 00:00:00', "
-                 f"cast({name} as timestamp_ntz))").alias(name) if i in ts else col(name)
+    cols = [expr(f"cast(cast({name} as timestamp_ntz) as string)").alias(name) if i in ts else col(name)
             for i, name in enumerate(names)]
     for row in df.toDF(*names).select(*cols).toLocalIterator():
-        yield tuple(_EPOCH + datetime.timedelta(microseconds=v) if i in ts and v is not None else v
+        yield tuple(_parse_wall_clock(v) if i in ts and v is not None else v
                     for i, v in enumerate(row))
 
 
@@ -78,11 +87,20 @@ def _insert_cursor(
         shape_type: str
 ):
     fc = os.path.join(ws, name)
-    arcpy.management.Delete(fc)
+    if arcpy.Exists(fc):
+        # 'memory' is scratch space, so re-running a notebook cell just replaces it. Anywhere
+        # else the old feature class is real data - replace it only when the user allows it.
+        if ws.lower() not in ("memory", "in_memory") and not arcpy.env.overwriteOutput:
+            raise RuntimeError(f"'{fc}' already exists. Set arcpy.env.overwriteOutput = True "
+                               f"to replace it, or choose another name.")
+        arcpy.management.Delete(fc)
     sp_ref = arcpy.SpatialReference(spatial_reference)
     arcpy.management.CreateFeatureclass(ws, name, shape_type, spatial_reference=sp_ref)
 
     for field_name, field_type in fields:
+        # Spark names an unaliased aggregate 'count(1)'; ArcGIS would create 'count_1_', so
+        # validate first and write with the name the field really has.
+        field_name = arcpy.ValidateFieldName(field_name, ws)
         arcpy.management.AddField(fc, field_name, field_type)
         cols.append(field_name)
 
@@ -239,7 +257,8 @@ def insert_df_hex(
     :param size: The hex size in meters.
     :param ws: The feature class workspace. Default="memory".
     """
-    assert gridhex_imported, "Install gridhex module from https://github.com/mraad/grid-hex"
+    if not gridhex_imported:
+        raise ImportError("Install gridhex module from https://github.com/mraad/grid-hex")
     layout = Layout(size)
     fields = _df_to_fields(df, 1)
     rows = _local_rows(df)
@@ -275,28 +294,25 @@ def insert_df_progress(
     previous_auto_cancelling = arcpy.env.autoCancelling
     arcpy.env.autoCancelling = False
     try:
+        if arcpy.env.isCancelled:
+            return None
         fields = _df_to_fields(df, 1)
-        rows = list(_local_rows(df))
-        ws_name = os.path.join(ws, name)
-        if not arcpy.env.isCancelled:
-            max_range = len(rows)
-            rep_range = max(1, max_range // 1000)
-            arcpy.SetProgressor("step", f"Inserting {max_range} feature(s)...", 0, max_range, rep_range)
-            cols = [f"Shape@{shape_format}"]
-            try:
-                with _insert_cursor(cols, name, fields, ws, spatial_reference, shape_type) as cursor:
-                    for pos, row in enumerate(rows):
-                        if pos % rep_range == 0:
-                            # Update the progress bar.
-                            arcpy.SetProgressorPosition(pos)
-                            # Check for user cancel.
-                            if arcpy.env.isCancelled:
-                                break
-                        cursor.insertRow(row)
-            finally:
-                arcpy.ResetProgressor()
-        else:
-            ws_name = None
-        return ws_name
+        # Count with Spark and stream the rows - a list of every row would hold the whole
+        # result in Pro's own process.
+        max_range = df.count()
+        rep_range = max(1, max_range // 1000)
+        arcpy.SetProgressor("step", f"Inserting {max_range} feature(s)...", 0, max_range, rep_range)
+        cols = [f"Shape@{shape_format}"]
+        try:
+            with _insert_cursor(cols, name, fields, ws, spatial_reference, shape_type) as cursor:
+                for pos, row in enumerate(_local_rows(df)):
+                    if pos % rep_range == 0:
+                        arcpy.SetProgressorPosition(pos)
+                        if arcpy.env.isCancelled:
+                            return None  # a half-written layer is not a result
+                    cursor.insertRow(row)
+        finally:
+            arcpy.ResetProgressor()
+        return os.path.join(ws, name)
     finally:
         arcpy.env.autoCancelling = previous_auto_cancelling
