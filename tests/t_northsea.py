@@ -20,12 +20,14 @@ from _harness import check, report, skip, start, stop  # first: puts python/ on 
 import spark_esri  # noqa: F401 - puts Pro's bundled pyspark on sys.path when it is not pip installed
 from pyspark.sql.functions import pandas_udf
 from pyspark.sql.types import (BinaryType, DoubleType, LongType, StringType, StructField,
-                               StructType, TimestampType)
+                               StructType, TimestampNTZType)
 
 import insert_cursor as ic
 
+# Default: the NorthSea project in ArcGIS Pro's default projects folder.
 GDB = os.environ.get("SPARK_ESRI_NORTHSEA_GDB",
-                     r"C:\Mac\Home\Documents\ArcGIS\Projects\NorthSea\NorthSea.gdb")
+                     os.path.join(os.path.expanduser("~"), "Documents", "ArcGIS", "Projects",
+                                  "NorthSea", "NorthSea.gdb"))
 if not arcpy.Exists(GDB):
     skip(f"'{GDB}' not found - set SPARK_ESRI_NORTHSEA_GDB to a copy of NorthSea.gdb.")
 
@@ -82,10 +84,12 @@ try:
                                             "water_depth", "entry_date"])
     wells_pd["entry_date"] = pd.to_datetime(wells_pd["entry_date"])
     report("oldest entry_date", min(w[5] for w in wells if w[5] is not None))
+    # NTZ, not TimestampType: gdb dates are naive wall clock, and TimestampType cannot hold a
+    # wall time inside a DST gap of the session zone (1992-05-03 00:00 in America/Bogota).
     df = spark.createDataFrame(wells_pd, schema=StructType([
         StructField("x", DoubleType()), StructField("y", DoubleType()),
         StructField("src_oid", LongType()), StructField("purpose", StringType()),
-        StructField("water_depth", DoubleType()), StructField("entry_date", TimestampType()),
+        StructField("water_depth", DoubleType()), StructField("entry_date", TimestampNTZType()),
     ]))
     df.createOrReplaceTempView("wells")
     check("spark row count == arcpy row count", df.count(), len(wells))

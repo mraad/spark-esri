@@ -31,6 +31,8 @@ assert os.path.isfile(path), f"missing repo data file: {path}"
 
 spark, sql = start({"spark.sql.execution.arrow.pyspark.enabled": True})
 try:
+    # A Python bool must reach Spark as 'true': pyspark 4.2 skips Arrow on 'True'.
+    check("arrow conf from a bool", spark.conf.get("spark.sql.execution.arrow.pyspark.enabled"), "true")
     mines = spark.read.csv(path=path, schema=schema, sep="\t", header=True)
     mines.printSchema()
     mines.show(3)

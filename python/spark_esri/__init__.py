@@ -13,7 +13,7 @@ from typing import Dict, Optional, Tuple
 
 import arcpy
 
-__version__ = "0.13"
+__version__ = "0.14"
 
 pro_home = arcpy.GetInstallInfo()["InstallDir"]
 pro_runtime_dir = os.path.join(pro_home, "Java", "runtime")
@@ -89,7 +89,9 @@ def _resolve_spark_home() -> str:
 def _spark_home_version(home: str) -> Optional[str]:
     """Version of the jars in a Spark home, read from spark-core_<scala>-<version>.jar."""
     for jar in glob.glob(os.path.join(home, "jars", "spark-core_*.jar")):
-        return os.path.basename(jar)[:-len(".jar")].rsplit("-", 1)[-1]
+        version = os.path.basename(jar)[:-len(".jar")].rsplit("-", 1)[-1]
+        # Pro 3.8 ships an unversioned 'spark-core_2.13.jar' - no version to compare against.
+        return version if version[:1].isdigit() else None
     return None
 
 
@@ -162,7 +164,7 @@ SparkContext._gateway = None
 # Spark 3 semantics (1/0 -> null rather than DIVIDE_BY_ZERO, lenient CAST). Override with
 # spark_start({"spark.sql.ansi.enabled": True}) - or drop this once the notebooks are audited.
 SPARK3_SQL_COMPAT = {
-    "spark.sql.ansi.enabled": "false",
+    "spark.sql.ansi.enabled": False,
 }
 
 _warned_53759 = False
@@ -210,7 +212,8 @@ def check_python_worker_support(verbose: bool = True) -> bool:
         raise RuntimeError(
             f"pyspark {version} cannot run python workers on Windows/Python "
             f"{sys.version_info.major}.{sys.version_info.minor} (SPARK-53759). "
-            f"Set SPARK_HOME to a Spark >= 4.1.2 - see Esri KB 000039267.")
+            f"Run 'pip install \"pyspark>=4.1.2\"' and restart the kernel, or use "
+            f"ArcGIS Pro 3.8+ - see Esri KB 000039267.")
     if verbose and not _warned_53759:
         _warned_53759 = True
         print(f"""
@@ -222,10 +225,10 @@ def check_python_worker_support(verbose: bool = True) -> bool:
               This is an upstream Spark bug, not an ArcGIS Pro or spark-esri bug - see
               Esri KB 000039267. There is no configuration workaround: Spark always uses
               the simple-worker path on Windows.
-              Fixed in Spark 3.5.9 / 4.0.3 / 4.1.2. To pick up the fix:
-                  pip install pyspark==4.1.3
-                  set SPARK_HOME=%CONDA_PREFIX%\\Lib\\site-packages\\pyspark
-              then RESTART the notebook kernel (SPARK_HOME is read at import time).
+              Fixed in Spark 3.5.9 / 4.0.3 / 4.1.2 (ArcGIS Pro 3.8 bundles 4.2.0). On Pro 3.7:
+                  pip install "pyspark>=4.1.2"
+              then RESTART the notebook kernel. spark_esri finds the pip pyspark itself;
+              do not set SPARK_HOME.
               Set SPARK_ESRI_NO_WARN=1 to silence, SPARK_ESRI_STRICT=1 to raise instead.
 """.rstrip())
     return False
@@ -290,6 +293,9 @@ def _set_pyspark_python() -> None:
 
 def spark_start(config: Dict = {}, probe_udf: bool = False) -> SparkSession:
     if SparkContext._gateway is not None:
+        if config:
+            print("***WARNING*** A Spark session is already running; the config passed to "
+                  "spark_start() is ignored. Call spark_stop() first to change settings.")
         return SparkSession.builder.getOrCreate()
 
     # Compare against the raw value seen at import - spark_start() below overwrites SPARK_HOME
@@ -333,22 +339,23 @@ def spark_start(config: Dict = {}, probe_udf: bool = False) -> SparkSession:
     SparkContext._jvm = None
     SparkContext._gateway = None
 
+    defaults = {
+        "spark.master": "local[*]",
+        "spark.driver.host": "127.0.0.1",  # Added per suggestion from ctoledo-img-com-br :-)
+        "spark.driver.memory": "32G",
+        "spark.executor.memory": "32G",
+        "spark.ui.enabled": False,
+        "spark.ui.showConsoleProgress": False,
+        "spark.sql.execution.arrow.pyspark.enabled": True,
+        "spark.sql.execution.arrow.pyspark.fallback.enabled": True,
+        "spark.sql.catalogImplementation": "in-memory",
+        "spark.serializer": "org.apache.spark.serializer.KryoSerializer",
+    }
     conf = SparkConf()
-    conf.set("spark.master", "local[*]")
-    conf.set("spark.driver.host", "127.0.0.1")  # Added per suggestion from ctoledo-img-com-br :-)
-    conf.set("spark.driver.memory", "32G")
-    conf.set("spark.executor.memory", "32G")
-    conf.set("spark.ui.enabled", False)
-    conf.set("spark.ui.showConsoleProgress", False)
-    conf.set("spark.sql.execution.arrow.pyspark.enabled", True)
-    conf.set("spark.sql.execution.arrow.pyspark.fallback.enabled", True)
-    conf.set("spark.sql.catalogImplementation", "in-memory")
-    conf.set("spark.serializer", "org.apache.spark.serializer.KryoSerializer")
-    for k, v in SPARK3_SQL_COMPAT.items():
-        conf.set(k, v)
-    # Add/Update user defined spark configurations - these must come last so the user wins.
-    for k, v in config.items():
-        conf.set(k, v)
+    # User config comes last so the user wins. str(True) is 'True', but pyspark 4.2 compares
+    # some confs to the literal 'true' (Arrow in createDataFrame), so bools are lowercased.
+    for k, v in {**defaults, **SPARK3_SQL_COMPAT, **config}.items():
+        conf.set(k, str(v).lower() if isinstance(v, bool) else v)
 
     # we have to manage the py4j gateway ourselves so that we can control the JVM process
     popen_kwargs = {

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 576" width="800" height="576" role="img" aria-label="How a Python True disabled Arrow on pyspark 4.2, and the fix">
+<title>How a Python True disabled Arrow on pyspark 4.2, and the fix</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#59636e"/></marker></defs>
+<rect x="0.5" y="0.5" width="799" height="575" rx="10" fill="#ffffff" stroke="#d0d7de"/>
+<text x="400.0" y="42" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="24" fill="#1f2328" text-anchor="middle" font-weight="bold">A Python bool turned Arrow off</text>
+<rect x="20" y="66" width="760" height="70" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="400.0" y="95.47500000000001" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">spark_start in version 0.13:</text>
+<text x="400.0" y="118.42500000000001" font-family="Consolas, Menlo, monospace" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">conf.set(&quot;...arrow.pyspark.enabled&quot;, True)</text>
+<polyline points="400,136 400,164" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="200" y="166" width="400" height="52" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.5"/>
+<text x="400.0" y="198.3" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="18" fill="#1f2328" text-anchor="middle" font-weight="normal">Spark stores the text &#x27;True&#x27;</text>
+<polyline points="300,218 300,236 205,236 205,254" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="500,218 500,236 595,236 595,254" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="20" y="256" width="370" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="205.0" y="287.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="bold">pyspark 4.1</text>
+<text x="205.0" y="309.95" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">reads a JVM boolean</text>
+<text x="205.0" y="332.9" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">&#x27;True&#x27; is accepted</text>
+<rect x="410" y="256" width="370" height="96" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="595.0" y="287.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="bold">pyspark 4.2</text>
+<text x="595.0" y="309.95" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">compares the text with &#x27;true&#x27;</text>
+<text x="595.0" y="332.9" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">&#x27;True&#x27; fails, with no warning</text>
+<polyline points="205,352 205,380" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="595,352 595,380" fill="none" stroke="#59636e" stroke-width="2" marker-end="url(#a)"/>
+<rect x="20" y="382" width="370" height="72" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="205.0" y="412.47499999999997" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="bold">Arrow path</text>
+<text x="205.0" y="435.42499999999995" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">dates before 1970 work</text>
+<rect x="410" y="382" width="370" height="72" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="1.5"/>
+<text x="595.0" y="412.47499999999997" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="bold">Row path</text>
+<text x="595.0" y="435.42499999999995" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">OverflowError on 1935</text>
+<rect x="20" y="480" width="760" height="72" rx="8" fill="#ddf4ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="400.0" y="510.47499999999997" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">Fix in 0.14: spark_start sends &#x27;true&#x27; or &#x27;false&#x27;.</text>
+<text x="400.0" y="533.425" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" fill="#1f2328" text-anchor="middle" font-weight="normal">This includes the values in config.</text>
+</svg>
