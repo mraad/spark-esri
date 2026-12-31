@@ -13,7 +13,7 @@ from typing import Dict, Optional, Tuple
 
 import arcpy
 
-__version__ = "0.14"
+__version__ = "0.15"
 
 pro_home = arcpy.GetInstallInfo()["InstallDir"]
 pro_runtime_dir = os.path.join(pro_home, "Java", "runtime")
@@ -351,6 +351,9 @@ def spark_start(config: Dict = {}, probe_udf: bool = False) -> SparkSession:
         "spark.sql.execution.arrow.pyspark.fallback.enabled": True,
         "spark.sql.catalogImplementation": "in-memory",
         "spark.serializer": "org.apache.spark.serializer.KryoSerializer",
+        # On Windows a python worker keeps this limit (default 15s) on its socket after it connects,
+        # so a UDF that waits longer for its input rows dies with 'Python worker exited unexpectedly'.
+        "spark.python.authenticate.socketTimeout": "1d",
     }
     conf = SparkConf()
     # User config comes last so the user wins. str(True) is 'True', but pyspark 4.2 compares

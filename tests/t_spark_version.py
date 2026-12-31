@@ -9,6 +9,7 @@ python actually runs. ArcGIS Pro 3.7.x ships Spark 4.1.1, which is affected by S
 import os
 import sys
 import tempfile
+import time
 
 from _harness import check, report, start, stop
 
@@ -69,6 +70,14 @@ try:
 
     check("@udf", [r.t for r in spark.range(2).select(tag("id").alias("t")).collect()],
           ["row-0", "row-1"])
+
+    # --- a UDF that waits for its input longer than Spark's default 15 s socket limit -----
+    def slow(row):
+        time.sleep(20)
+        return (row.id,)
+
+    slow_df = spark.createDataFrame(spark.range(1).rdd.coalesce(1).map(slow), "id long")
+    check("@udf with input slower than 15 s", slow_df.select(tag("id")).collect()[0][0], "row-0")
 
     if _needs_spark53759_fix(spark_esri.pyspark.__version__):
         print("UNEXPECTED: the UDFs above passed on a Spark that should be affected by "
