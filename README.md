@@ -16,7 +16,7 @@ The repository has three parts:
 The repository also has an ArcGIS Python toolbox, `tools/ParquetToolbox.pyt`. It exports a
 feature class to Parquet and imports Parquet to a feature class.
 
-Current version: **0.14** (Dec 9, 2026).
+Current version: **0.15** (Dec 31, 2026).
 
 ## Contents
 
@@ -133,6 +133,7 @@ Your settings replace the defaults.
 | `spark.sql.execution.arrow.pyspark.fallback.enabled` | `true` | Use the slow path if Arrow fails. |
 | `spark.sql.catalogImplementation` | `in-memory` | No Hive metastore on disk. |
 | `spark.serializer` | `KryoSerializer` | Faster serialization. |
+| `spark.python.authenticate.socketTimeout` | `1d` | A UDF can wait for slow input. See [UDF input slower than 15 seconds](#udf-input-slower-than-15-seconds). |
 | `spark.sql.ansi.enabled` | `false` | Keep Spark 3 behavior. For example, `1/0` gives null, not an error. |
 
 `spark_start` sends a Python `True` or `False` to Spark as the text `true` or `false`. This
@@ -453,6 +454,32 @@ simple-worker path, so `spark.python.use.daemon` is already `false` in effect.
 `spark_start()` shows a warning when it finds an affected Spark and Python. The test
 `t_spark_version` fails if the bug is present.
 
+### UDF input slower than 15 seconds
+
+**Applies to:** version 0.14 and earlier, on Windows, with all Spark versions that we tested
+(3.5.10, 4.1.3, 4.2.0, 4.2.1 and 4.3.0).
+
+**Symptom:** `@udf` or `@pandas_udf` stops with this error, but Spark has the SPARK-53759 fix:
+
+```text
+org.apache.spark.SparkException: Python worker exited unexpectedly (crashed)
+java.io.IOException: An established connection was aborted by the software in your host machine
+```
+
+**Cause:** an upstream Spark bug. On Windows, a Python worker sets a 15-second limit on its
+socket before it connects to Spark. It does not remove the limit after it connects. If the input
+rows of the UDF arrive after more than 15 seconds, the worker stops.
+
+This also occurs with small data. A DataFrame made from a Python list needs its own workers. Spark
+starts the workers one after the other, at more than 1 second each. With 8 or 12 cores, the UDF
+waited too long.
+
+**Remedy:** use version 0.15. `spark_start` sets the limit to one day. For version 0.14:
+
+```python
+spark = spark_start({"spark.python.authenticate.socketTimeout": "1d"})
+```
+
 ### Dates before 1970
 
 **Symptom:** on Windows, pyspark fails on dates before 1970:
@@ -588,7 +615,7 @@ change the source code, run `pip install .` again before you use a notebook.
 
 | Test | What it checks | Data | Optional package |
 |---|---|---|---|
-| `t_spark_version` | `rdd.map()`, `@udf`, `@pandas_udf`. The SPARK-53759 version table. ANSI off. Arrow setting is `'true'`. | Small `range()` | — |
+| `t_spark_version` | `rdd.map()`, `@udf`, `@pandas_udf`. The SPARK-53759 version table. ANSI off. Arrow setting is `'true'`. A UDF with input slower than 15 seconds. | Small `range()` | — |
 | `t_insert_cursor` | All `insert_cursor` functions. Field type map. Field names. Existing feature classes. Dates before 1970. Daylight saving gap. Progress bar and cancel. | Small DataFrames and SQL literals | — |
 | `t_insert_df_hex` | `insert_df_hex` | Small DataFrame | `gridhex` |
 | `t_northsea` | arcpy to Spark to arcpy, with real data. Each Spark result is compared with plain arcpy and Python. | `NorthSea.gdb` | — |
@@ -635,7 +662,8 @@ do not work.
 
 ### Test results
 
-These results are from Dec 9, 2026.
+The diagram and the first two rows are from Dec 9, 2026 (version 0.14). The other rows are from
+Dec 31, 2026 (version 0.15).
 
 <img src="media/test-results.svg" width="600" alt="Smoke test results on ArcGIS Pro 3.8.1 and 3.7.4">
 
@@ -643,6 +671,8 @@ These results are from Dec 9, 2026.
 |---|---|---|---|---|
 | Virtual machine | 3.8.1, Python 3.13.18 | Bundled 4.2.0-esri-1 in `arcgispro-py3` | pandas 3.0.3, pyarrow 23.0.1, numba 0.63.1, h3 4.5.0 | 9 passed, 1 skipped |
 | Workstation | 3.7.4, Python 3.13.18 | pip pyspark 4.1.3 in `spark_esri` | pandas 3.0.0, pyarrow 22.0.0, numba 0.68.1, h3 4.5.1, gridhex 2.12.1 | 10 passed |
+| Virtual machine | 3.8.1 | Bundled 4.2.0-esri-1 in `arcgispro-py3` | Same as row 1 | 9 passed, 1 skipped |
+| Workstation | 3.8.0 | Bundled 4.2.0-esri-1 in `arcgispro-py3` | pandas 3.0.3, numba 0.63.1, h3 4.5.0 | 9 passed, 1 skipped |
 
 The skipped test is `t_insert_df_hex`. The stock `arcgispro-py3` environment does not have
 `gridhex`.
@@ -743,6 +773,15 @@ errors on a map.
 <img src="media/TripErrors.png" width="600" alt="Taxi trip duration errors on a map">
 
 ## Change log
+
+### 0.15 (Dec 31, 2026)
+
+Tested on ArcGIS Pro 3.8.1 and 3.8.0. See [Test results](#test-results).
+
+- **Slow UDF input.** On Windows, a UDF stopped with `Python worker exited unexpectedly` when its
+  input rows took more than 15 seconds. `spark_start` now sets the limit to one day. See
+  [UDF input slower than 15 seconds](#udf-input-slower-than-15-seconds).
+- **Tests.** `t_spark_version` runs a UDF with input that takes 20 seconds.
 
 ### 0.14 (Dec 9, 2026)
 
