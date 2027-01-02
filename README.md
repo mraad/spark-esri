@@ -18,6 +18,8 @@ feature class to Parquet and imports Parquet to a feature class.
 
 Current version: **0.15** (Dec 31, 2026).
 
+Start with [Spatial Binning](spark_esri.ipynb). Run the notebook to see how many AIS positions fall in each grid cell near the Port of Miami.
+
 ## Contents
 
 - [Compatibility](#compatibility)
